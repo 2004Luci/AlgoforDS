@@ -1,0 +1,262 @@
+\documentclass{article}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+
+\begin{document}
+
+\begin{center}
+\textbf{Homework-1  CSOR W4246 Algorithms for Data Science}\\
+Name: Mit Sheth \qquad UNI: ms7556
+
+
+\vspace{8pt}
+\hyperlink{q1}{Question 1} \qquad
+\hyperlink{q2}{Question 2} \qquad
+\hyperlink{q3}{Question 3}
+\end{center}
+
+\hypertarget{q1}{}
+\section*{Question 1}
+
+\begin{itemize}
+    \item $10$
+
+    \item $\log\log n$
+
+    \item $\log(n^4),\ \log_{10}n$
+
+    \item $(\log n)^2,\ 2(\log n)^2$
+
+    \item $\sqrt[4]{n}$
+
+    \item $4\sqrt{n}$
+
+    \item $n\log n$
+
+    \item $n(\log n)^2$
+
+    \item $7n^3-3n^2+4,\ 2^{3\log n}$
+
+    \item $n^4$
+
+    \item $\sqrt{4^n}$
+
+    \item $2^{3n}$
+
+    \item $3^{2n}$
+
+    \item $n!$
+
+    \item $n^n$
+\end{itemize}
+
+Explanations:
+
+\begin{itemize}
+    \item $\log(n^4)=4\log n = \Theta(\log n)$ and
+    $\log_{10}n=\frac{\log_2 n}{\log_2 10}$.
+    Therefore, $\log_{10}(n)=\Theta(\log n)$.
+
+    \item $2(\log n)^2=\Theta((\log n)^2)$ since they
+    differ only by a constant factor.
+
+    \item $7n^3-3n^2+4=\Theta(n^3)$ and
+    \[
+    2^{3\log n}=(2^{\log n})^3=n^3.
+    \]
+    Therefore,
+    $2^{3\log n}=\Theta(n^3)$.
+\end{itemize}
+
+
+\hypertarget{q2}{}
+\section*{Question 2}
+
+\textbf{Pseudocode:}
+
+\begin{verbatim}
+Sort(A, left, right):
+    n = right - left + 1   // Length of subarray
+    
+    if n == 1:
+        return
+
+    if n == 2:
+        if A[left] > A[right]:
+            swap(A[left], A[right])
+        return
+
+    p = ceil(2n/3)
+
+    Sort(A, left, left + p - 1)
+    Sort(A, right - p + 1, right)
+    Sort(A, left, left + p - 1)
+\end{verbatim}
+
+\vspace{8pt}
+\noindent\textbf{Correctness:}
+
+\noindent Proof by induction on the input size $n$.
+
+\vspace{8pt}
+\noindent\textbf{Base Cases:}\\
+For $n = 1$: Already sorted array (Trivial).\\
+For $n = 2$: Compare 2 elements and swap if the left element is larger than the right one.
+
+\vspace{8pt}
+\noindent\textbf{Inductive Hypothesis:}\\
+Assume the algorithm runs correctly on any list smaller than $n$. As
+\[
+\left\lceil\frac{2n}{3}\right\rceil < n,
+\]
+\noindent the assumption includes all 3 recursive calls.
+
+\vspace{8pt}
+\noindent\textbf{Inductive Step:}\\
+For $n > 2$, each recursive call correctly sorts its subarray by the induction
+hypothesis. The first recursive call sorts the first
+$\left\lceil 2n/3\right\rceil$ elements and the second call sorts the last
+$\left\lceil 2n/3\right\rceil$ elements. These two parts overlap. The third
+call sorts the first part again. After the third call, the first and last
+parts are both sorted and overlap, so the elements are in sorted order
+throughout the entire array. Hence the algorithm correctly sorts the array.
+
+\vspace{8pt}
+\noindent\textbf{Running time:}
+
+Each call makes three recursive calls, each on $\left\lceil 2n/3\right\rceil$ elements and a constant amount of extra work. This gives the recurrence
+\[
+T(n)=3T\left(\frac{2n}{3}\right)+\Theta(1).
+\]
+
+The recursion ends (size 1) when $\left(\frac{2}{3}\right)^k n=1$, i.e.
+$k=\log_{3/2}n$. So, there are
+\[
+3^k = 3^{\log_{3/2}n} = n^{\log_{3/2}3}
+\]
+subproblems and since the work per call is constant, that is the dominant term. Hence,
+\[
+T(n)=\Theta\left(n^{\log_{3/2}3}\right) \approx \Theta(n^{2.71}).
+\]
+
+\vspace{8pt}
+\noindent\textbf{Practical use:}
+
+No, this algorithm runs in $\Theta(n^{2.71})$ time, which is much worse than the $O(n\log n)$ time of standard sorting algorithms like mergesort. There is no reason to use it in practice.
+
+\hypertarget{q3}{}
+\section*{Question 3}
+
+\textbf{Brute-force solution:}
+
+Checking every pair of indices $i<j$ and see if $A[i]>A[j]$ . Count no. of times this happens.
+
+\begin{verbatim}
+countInversions(A):
+    count = 0
+
+    for i = 1 to n:
+        for j = i + 1 to n:
+            if A[i] > A[j]:
+                count = count + 1
+
+    return count
+\end{verbatim}
+
+\vspace{16pt}
+This checks all
+\[
+\binom{n}{2}=\frac{n(n-1)}{2}=\Theta(n^2)
+\]
+pairs, so the running time is $T(n)=\Theta(n^2)$ and its using only
+$\Theta(1)$ extra space.
+
+\vspace{8pt}
+\noindent\textbf{An $O(n\log n)$ algorithm:}
+
+By using merge sort and counting the inversions during the merge step.
+When the two halves are sorted, if an element from the right half is smaller than the current element from the left half, then it forms an inversion with that element and all remaining elements in the left half.
+
+\begin{verbatim}
+countAndSort(A, left, right):
+    if left >= right:
+        return 0
+
+    m = floor((left+right)/2)
+
+    leftCount = countAndSort(A,left,m)
+    rightCount = countAndSort(A,m+1,right)
+    mixCount = mergeAndCount(A,left,m,right)
+
+    return leftCount + rightCount + mixCount
+\end{verbatim}
+
+\vspace{8pt}
+\begin{verbatim}
+mergeAndCount(A, left, m, right):
+    L = A[left, m]
+    R = A[m + 1, right]
+
+    Maintain two pointers i, j initialized to point to the first
+    elements of L, R, respectively
+
+    count = 0
+
+    while both lists are nonempty do
+        Let x, y be the elements pointed to by i, j
+
+        if x <= y:
+            append x to the output
+            Advance i
+        else:
+            append y to the output
+            count = count + (m - i + 1)
+            Advance j
+    end while
+
+    Append the remainder of the non-empty list to the output
+
+    Copy the output back into A[left, right]
+
+    return count
+\end{verbatim}
+
+
+
+\vspace{8pt}
+\noindent\textbf{Correctness:}
+
+
+\vspace{8pt}
+\noindent\textbf{Base Case:}
+If the array has 0 or 1 element, there are no inversions so the algorithm
+returns 0.
+
+\vspace{8pt}
+\noindent\textbf{Inductive Hypothesis:}
+Assume the algorithm correctly counts inversions for arrays smaller than $n$.
+
+\vspace{8pt}
+\noindent\textbf{Inductive Step:}
+The array is divided into two smaller halves. By inductive hypothesis,
+the recursive calls correctly count the inversions within each half. During merge, if an element from right half is smaller than the
+current element from the left half, it forms an inversion with that element
+and all remaining elements in the left half. There are $m-i+1$ such
+elements, so add $m-i+1$ to the count.
+Therefore, all inversions are counted exactly once and algorithm returns correct number of inversions.
+
+\vspace{8pt}
+\noindent\textbf{Running time:}
+
+Two recursive calls on roughly half of array each and $\Theta(n)$ work for the merge. That gives
+\[
+T(n)=2T\left(\frac{n}{2}\right)+\Theta(n)
+\]
+which by using Master Theorem resultss to
+\[
+T(n)=\Theta(n\log n)
+\]
+
+\end{document}

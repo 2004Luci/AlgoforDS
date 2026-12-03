@@ -1,0 +1,314 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{center}
+Homework-2 CSOR W4246 Algorithms for Data Science\\
+Name: Mit Sheth \qquad UNI: ms7556
+\end{center}
+
+\vspace{6pt}
+
+\section*{Question 1}
+
+\textbf{(a)}
+
+Run DFS on $T$ starting at the root $r$. Keep a counter that goes up by 1 at every previsit and postvisit and save start$(u)$, finish$(u)$ for every node. Then $u$ is an ancestor of $v$ exactly when
+\[
+start(u) < start(v) \text{ and } finish(v) < finish(u)
+\]
+For $u = v$, the answer is false (a node is not its own ancestor).
+
+Pseudocode:
+\begin{verbatim}
+preprocess(T, r):
+    time = 0
+    search(r)
+
+search(u):
+    time = time + 1
+    start(u) = time
+    for each child v of u:
+        search(v)
+    time = time + 1
+    finish(u) = time
+
+isAncestor(u, v):
+    return start(u) < start(v) and finish(v) < finish(u)
+\end{verbatim}
+
+Correctness:
+
+DFS does not finish $u$ until it has visited everything below $u$. So if $v$ is a descendant of $u$, then $v$ starts after $u$ and finishes before $u$, so the interval of $v$ is inside the interval of $u$.
+
+If $v$ is not a descendant of $u$, then either $u$ is below $v$ (the interval of $u$ is inside the interval of $v$) or they are in different branches. In the second case DFS finishes one of them before starting the other, so the intervals do not overlap. Either way the check fails. So the check is true only when $u$ is an ancestor of $v$.
+
+Running time:
+
+The preprocessing is one DFS on a tree, so it takes $O(|V|)$ time and $O(|V|)$ space for two arrays. Each query is just two comparisons, so $O(1)$.
+
+\textbf{(b)}
+
+Let $M[u]$ be the largest $s$-value in the subtree of $u$, counting $u$ itself. The descendants of $u$ are the nodes in its left and right subtrees, so
+\[
+\mu[u] = \max(M[left(u)], M[right(u)]) \quad \text{and} \quad M[u] = \max(s[u], \mu[u])
+\]
+A missing child counts as $-\infty$, so a leaf gets $\mu[u] = -\infty$. The tree is traversed in postorder so that the children are done before the parent.
+
+Pseudocode:
+\begin{verbatim}
+fillMu(u):
+    if u == NIL:
+        return -infinity
+    L = fillMu(left(u))
+    R = fillMu(right(u))
+    mu[u] = max(L, R)
+    return max(s[u], mu[u])
+\end{verbatim}
+Start with fillMu($r$).
+
+Correctness:
+
+Proof by induction on the height of the subtree of $u$.
+
+Base Case: For an empty subtree there are no values, and the function returns $-\infty$.
+
+Inductive Hypothesis: Assume fillMu returns the right maximum for the subtrees of both children of $u$.
+
+Inductive Step: Every descendant of $u$ is in its left or right subtree. By the hypothesis $L$ and $R$ are the maximums of these two subtrees, so $\max(L, R)$ is $\mu[u]$. Taking the max with $s[u]$ gives the maximum of the whole subtree of $u$, which is the value returned.
+
+Running time:
+
+Each node is visited once and does constant work, so $O(|V|)$ time. The array $\mu$ and the recursion stack use $O(|V|)$ space.
+
+\section*{Question 2}
+
+\textbf{(a)}
+
+From $u$ the cheapest reachable node is either $u$ itself or a node reachable through one of its outgoing edges $(u,v)$. So
+\[
+cost[u] = \min(p_u, \text{ smallest } cost[v] \text{ over all edges } (u,v)),
+\]
+and if $u$ has no outgoing edges then $cost[u] = p_u$.
+
+To use this, $cost[v]$ has to be ready for every out-neighbor $v$ before $u$ is handled. In a topological order all edges go left to right, so the nodes are processed in reverse topological order.
+
+Pseudocode:
+\begin{verbatim}
+costDAG(G, p):
+    order = TopologicalSort(G)
+    for u in order, from last to first:
+        cost[u] = p[u]
+        for each edge (u, v):
+            cost[u] = min(cost[u], cost[v])
+    return cost
+\end{verbatim}
+
+Correctness:
+
+By induction on the order the nodes are processed. The first node processed is last in the topological order, so it has no outgoing edges and its cost is $p_u$, which is right. Now assume all nodes after $u$ already have the right cost. Every out-neighbor $v$ of $u$ comes after $u$, so $cost[v]$ is right. Any path out of $u$ starts with some edge $(u,v)$, so every node reachable from $u$ is either $u$ or reachable from one of these $v$. So taking the min of $p_u$ and all the $cost[v]$ gives the right $cost[u]$.
+
+Running time:
+
+Topological sort (DFS, then order by decreasing finish time) takes $O(|V|+|E|)$. The loop touches each node and each edge once, so it is also $O(|V|+|E|)$. Total $O(|V|+|E|)$.
+
+\textbf{(b)}
+
+If $u$ and $w$ are in the same SCC, they can reach each other, so they can reach the same nodes and their costs are equal. So the whole SCC can be treated as one node. The meta-graph of SCCs is a DAG, so part (a) works on it. Each SCC $C$ gets the price $P[C]$ = smallest $p_u$ with $u$ in $C$. After running part (a) on the meta-graph, every node takes the cost of its SCC.
+
+Pseudocode:
+\begin{verbatim}
+costGeneral(G, p):
+    run SCC on G, comp[u] = SCC containing u
+    for each SCC C:
+        P[C] = infinity
+    for each u in V:
+        P[comp[u]] = min(P[comp[u]], p[u])
+
+    H = meta-graph with one vertex per SCC
+    for each edge (u, v) in E:
+        if comp[u] != comp[v]:
+            add edge (comp[u], comp[v]) to H
+
+    compCost = costDAG(H, P)
+    for each u in V:
+        cost[u] = compCost[comp[u]]
+    return cost
+\end{verbatim}
+
+Correctness:
+
+Let $u$ be in SCC $C$. The nodes $u$ can reach are all the nodes in $C$ and in the SCCs that $C$ can reach in the meta-graph. This is because inside an SCC every node reaches every other node and every edge between two SCCs in $G$ is also an edge in $H$. So the cheapest node $u$ can reach has price equal to the smallest $P[D]$ over all SCCs $D$ reachable from $C$ in $H$. That is what costDAG returns for $C$ by part (a), and it is copied to every node in $C$.
+
+Running time:
+
+Finding the SCCs takes $O(|V|+|E|)$ (two DFS runs). Filling $P$ takes $O(|V|)$. Building $H$ goes over every edge once, so $O(|V|+|E|)$ and $H$ has at most $|V|$ vertices and $|E|$ edges. So running costDAG on $H$ is also $O(|V|+|E|)$. Total $O(|V|+|E|)$ time and $O(|V|+|E|)$ space.
+
+\section*{Question 3}
+
+\textbf{(a)}
+
+Sort the numbers first. By the given fact, every cluster can be taken as a block of consecutive numbers. Let $e(i,j)$ be the error of the cluster $x_i, \dots, x_j$.
+
+Subproblems:
+
+$OPT(c, j)$ = smallest error for splitting $x_1, \dots, x_j$ into exactly $c$ nonempty clusters, for $0 \le c \le k$ and $0 \le j \le n$. The answer is $OPT(k, n)$.
+
+Recurrence:
+
+The last cluster is $x_i, \dots, x_j$ for some $i$. The numbers before it, $x_1, \dots, x_{i-1}$, must be split into $c-1$ clusters in the best way, since otherwise a better split there would lower the total. So this choice costs $OPT(c-1, i-1) + e(i,j)$. Trying every $i$ and keeping the smallest:
+\[
+OPT(c, j) = \min_i \; ( OPT(c-1, i-1) + e(i,j) )
+\]
+where $i$ goes from $c$ to $j$ (so that each earlier cluster gets at least one number).
+
+Boundary conditions:
+
+$OPT(0,0) = 0$ and $OPT(c,j) = \infty$ when it is impossible ($c = 0$ with $j > 0$ or $c > j$).
+
+Order of filling the table:
+
+Row $c$ only use row $c-1$, so fill $M[c,j]$ row by row for $c = 1, \dots, k$, and left to right in each row. The best $i$ is saved in $S[c,j]$ to get the clusters back.
+
+Pseudocode:
+\begin{verbatim}
+KMeans1D(x, n, k):
+    sort x
+    for each pair i <= j:
+        e[i,j] = sum of (x[r] - mean of x[i..j])^2 for r = i..j
+
+    M[c,j] = infinity for all c, j
+    M[0,0] = 0
+    for c = 1 to k:
+        for j = c to n:
+            for i = c to j:
+                if M[c-1, i-1] + e[i,j] < M[c,j]:
+                    M[c,j] = M[c-1, i-1] + e[i,j]
+                    S[c,j] = i
+    return M[k,n] and getClusters(k, n)
+
+getClusters(c, j):
+    if c == 0:
+        return
+    i = S[c,j]
+    getClusters(c-1, i-1)
+    output cluster x[i..j]
+\end{verbatim}
+
+Running time:
+
+Sorting is $O(n \log n)$. There are $O(n^2)$ errors and each takes $O(n)$, so $O(n^3)$. The table has $O(kn)$ entries with at most $n$ choices each, so $O(kn^2)$. Since $k \le n$, the total is $O(n^3)$.
+
+Space:
+
+$O(n^2)$ for $e$ and $O(kn)$ for $M$ and $S$, so $O(n^2)$.
+
+\textbf{(b)}
+
+Let $m = |C|$ and $s = \sum_{x \in C} x$, so $\mu = s/m$. Expanding the square,
+\[
+\sum_{x \in C} (x - \mu)^2 = \sum_{x \in C} x^2 - 2\mu s + m\mu^2 = \sum_{x \in C} x^2 - \frac{2s^2}{m} + \frac{s^2}{m} = \sum_{x \in C} x^2 - \frac{s^2}{m},
+\]
+which is the identity since $m = |C|$ and $s = \sum_{x \in C} x$.
+
+\textbf{(c)}
+
+By (b), $e(i,j)$ only needs the sum and the sum of squares of $x_i, \dots, x_j$. After sorting, compute prefix sums in $O(n)$: $P[j] = x_1 + \dots + x_j$ and $Q[j] = x_1^2 + \dots + x_j^2$, with $P[0] = Q[0] = 0$. Then
+\[
+e(i,j) = (Q[j] - Q[i-1]) - \frac{(P[j] - P[i-1])^2}{j - i + 1}
+\]
+takes $O(1)$. Everything else is the same as in (a), and the $e$ table is no longer needed.
+
+Pseudocode:
+\begin{verbatim}
+KMeans1DFast(x, n, k):
+    sort x
+    P[0] = 0, Q[0] = 0
+    for j = 1 to n:
+        P[j] = P[j-1] + x[j]
+        Q[j] = Q[j-1] + x[j]^2
+
+    M[c,j] = infinity for all c, j
+    M[0,0] = 0
+    for c = 1 to k:
+        for j = c to n:
+            for i = c to j:
+                err = (Q[j] - Q[i-1]) - (P[j] - P[i-1])^2 / (j - i + 1)
+                if M[c-1, i-1] + err < M[c,j]:
+                    M[c,j] = M[c-1, i-1] + err
+                    S[c,j] = i
+    return M[k,n] and getClusters(k, n)
+\end{verbatim}
+getClusters is the same as in (a).
+
+Running time:
+
+Sorting is $O(n \log n)$ and prefix sums are $O(n)$. The tavle has $O(kn)$ entries with at most $n$ choices of $O(1)$ each, so $O(kn^2)$ which is the total since $k \ge 1$.
+
+Space:
+
+$O(n)$ for $P$, $Q$ and $O(kn)$ for $M$, $S$, so $O(kn)$.
+
+\section*{Question 4}
+
+Look at the best sequence and its last state $q_T = q$. The state just before it is some $p$. If $p$ was known, the best sequence would be the best sequence of length $T-1$ ending at $p$, with $q$ added at the end. As $p$ is not known, all $n$ states are tried. The table is filled one time step at a time.
+
+Subproblems:
+
+$OPT(t, q)$ = highest score of a sequence of states $q_1, \dots, q_t$ that ends in state $q$ at time $t$, for $1 \le t \le T$ and $1 \le q \le n$. The answer is the largest $OPT(T, q)$ over all $q$.
+
+Recurrence:
+
+For $t \ge 2$, a sequence of length $t$ ending at $q$ is a sequence of length $t-1$ ending at some state $p$ followed by $q$. Going from $p$ to $q$ adds $a(p,q)$ and being in $q$ at time $t$ adds $e_t(q)$. The first $t-1$ states should have the best possible score for sequences ending at $p$, which is $OPT(t-1, p)$, since otherwise they could be swapped for a better sequence. Picking the best $p$ gives
+\[
+OPT(t,q) = e_t(q) + \max_p \big( OPT(t-1,p) + a(p,q) \big)
+\]
+where the max is over all previous states $p$.
+
+Boundary conditions:
+
+At time 1 there is no state before, so $OPT(1, q) = b(q) + e_1(q)$ for every state $q$.
+
+Order of filling the table:
+
+$OPT(t,q)$ is stored in $M[t,q]$. Row $t$ only needs row $t-1$, so the table is filled row by row for $t = 1, \dots, T$, all states in each row. The best $p$ is saved in $prev[t,q]$ so the sequence can be traced back from time $T$.
+
+Pseudocode:
+\begin{verbatim}
+viterbi(n, T, b, a, e):
+    for q = 1 to n:
+        M[1,q] = b(q) + e_1(q)
+
+    for t = 2 to T:
+        for q = 1 to n:
+            M[t,q] = -infinity
+            for p = 1 to n:
+                if M[t-1,p] + a(p,q) > M[t,q]:
+                    M[t,q] = M[t-1,p] + a(p,q)
+                    prev[t,q] = p
+            M[t,q] = M[t,q] + e_t(q)
+
+    q* = state q with the largest M[T,q]
+    seq[T] = q*
+    for t = T down to 2:
+        seq[t-1] = prev[t, seq[t]]
+    return M[T,q*] and seq[1..T]
+\end{verbatim}
+
+Running time:
+
+There are $Tn$ entries in the table. Each entry with $t \ge 2$ checks all $n$ previous states so filling the table takes $O(Tn^2)$. Finding the best last state takes $O(n)$ and tracing back takes $O(T)$. Total $O(Tn^2)$.
+
+Space:
+
+$M$ and $prev$ each have $Tn$ entries, so $O(Tn)$.
+
+\end{document}
