@@ -4,9 +4,15 @@
 \usepackage{amsmath,amssymb}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
+\usepackage{enumitem}
 
-\setlength{\parskip}{4pt}
+\setlength{\parskip}{3pt}
 \setlength{\parindent}{0pt}
+\setlength{\abovedisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{4pt plus 2pt minus 1pt}
+\setlength{\belowdisplayshortskip}{4pt plus 2pt minus 1pt}
+\setlist[itemize]{topsep=2pt,itemsep=1pt,parsep=0pt,partopsep=0pt}
 
 \begin{document}
 
@@ -19,20 +25,15 @@ Name: Mit Sheth \qquad UNI: ms7556
 
 \section*{Question 1}
 
-Make a directed graph $G = (V, E)$ with one node per airport and an edge $(u, v)$ whenever there is a direct flight from $u$ to $v$. The only difference from normal shortest paths is that the cost of an edge is not fixed, it depends on when we get to $u$. If we are at $u$ at time $t$, we wait $w_{uv}(t)$ for the next flight and then fly for $t_{uv}$, so we land at $v$ at time
+Make a directed graph $G=(V,E)$ with one node per airport and an edge $(u,v)$ whenever there is a direct flight from $u$ to $v$. The cost of an edge depends on when we arrive at $u$. If we are at $u$ at time $t$, we wait $w_{uv}(t)$ for the next flight and then fly for $t_{uv}$, so we arrive at $v$ at time
 \[
-arr_{uv}(t) = t + w_{uv}(t) + t_{uv}.
+A_{uv}(t)=t+w_{uv}(t)+t_{uv}.
 \]
 
-Claim: if $t_1 \le t_2$ then $arr_{uv}(t_1) \le arr_{uv}(t_2)$.
+The algorithm is Dijkstra's algorithm with a min-heap, where $dist[v]$ is the earliest known arrival time at $v$. The only change is in the update step: instead of adding a fixed edge weight, it computes $A_{uv}(dist[u])$.
 
-If there is no flight after $t_2$ the right side is $\infty$ and there is nothing to show. Otherwise the flight that leaves at time $t_2 + w_{uv}(t_2)$ leaves after $t_1$ as well, so it is one of the flights we could catch if we were at $u$ at $t_1$. The next flight after $t_1$ leaves no later than this one, so $t_1 + w_{uv}(t_1) \le t_2 + w_{uv}(t_2)$. Adding $t_{uv}$ to both sides gives the claim.
-
-So getting to an airport earlier never hurts. The same argument shows that letting a flight go and taking a later one never gets us to $v$ earlier, so we can assume that every trip takes the first available flight on every leg. This is exactly what makes Dijkstra work here: once we know the earliest time we can be at $u$, that is the only time at $u$ we need to look at.
-
-The algorithm is Dijkstra's algorithm with a min-heap (Dijkstra-v3 from class), where $dist[v]$ is the earliest time we know of to reach $v$. The only change is in Update, where $dist[u] + w(u,v)$ becomes $arr_{uv}(dist[u])$.
-
-Pseudocode:
+\begin{samepage}
+\textbf{Pseudocode:}
 \begin{verbatim}
 EarliestArrival(G, JFK):
     for v in V:
@@ -40,81 +41,108 @@ EarliestArrival(G, JFK):
         prev[v] = NIL
     dist[JFK] = 0
     S = empty set
-    Q = min-heap of all v in V with key dist[v]
+    Q = min-heap of all vertices with key dist[v]
 
     while Q is not empty:
         u = ExtractMin(Q)
         if dist[u] == infinity:
-            break                  // the rest can't be reached
-        S = S + {u}
+            break
+        add u to S
         for each edge (u, v) in E:
-            Update(u, v)
+            if v not in S:
+                wait = w_uv(dist[u])
+                if wait != infinity:
+                    arrival = dist[u] + wait + t_uv
+                    if arrival < dist[v]:
+                        dist[v] = arrival
+                        prev[v] = u
+                        DecreaseKey(Q, v, arrival)
     return dist, prev
-
-Update(u, v):
-    wait = w_uv(dist[u])
-    if wait == infinity:
-        return                     // no more flights from u to v
-    arr = dist[u] + wait + t_uv
-    if v not in S and arr < dist[v]:
-        dist[v] = arr
-        prev[v] = u
-        DecreaseKey(Q, v, arr)
 \end{verbatim}
-The airports with $dist[v] = \infty$ at the end can't be reached. For the others, following $prev$ back from $v$ gives the route.
+\end{samepage}
 
-Correctness:
+For every airport with finite $dist[v]$, following $prev$ back from $v$ gives an earliest-arrival route. Airports with $dist[v]=\infty$ cannot be reached.
 
-Every $dist[v]$ that is not $\infty$ is the arrival time of a real trip, so $dist[v]$ is never smaller than the earliest arrival time at $v$. We show by induction on $|S|$ that when a node $u$ is added to $S$, $dist[u]$ is exactly the earliest arrival time at $u$.
-
-Base Case: The first node taken out of $Q$ is JFK with $dist = 0$, and we are at JFK at time $0$, so this is right.
-
-Inductive Hypothesis: Every node already in $S$ has the right $dist$.
-
-Inductive Step: Let $u$ be the next node taken out of $Q$, and suppose some trip $P$ from JFK reaches $u$ at a time $arr_P(u) < dist[u]$. $P$ starts in $S$ and ends outside $S$, so let $y$ be the first node on $P$ that is not in $S$ and let $x$ be the node right before it. $x$ is in $S$, so by the hypothesis $dist[x]$ is the earliest time we can be at $x$, and $P$ gets to $x$ at some time $arr_P(x) \ge dist[x]$. When $x$ was added to $S$ we called Update$(x, y)$, so
+The important property is that if $t_1\leq t_2$, then
 \[
-dist[y] \le arr_{xy}(dist[x]) \le arr_{xy}(arr_P(x)) = arr_P(y),
+A_{uv}(t_1)\leq A_{uv}(t_2).
 \]
-where the second step is the claim. Waiting and flying times are never negative, so on $P$ we reach $y$ no later than $u$, which means $arr_P(y) \le arr_P(u) < dist[u]$. So $dist[y] < dist[u]$, but $y$ was still in $Q$ and $u$ was picked as the minimum. This is a contradiction, so $dist[u]$ is right.
+To see this, suppose there is a flight after time $t_2$. The flight that leaves at time $t_2+w_{uv}(t_2)$ is also available to someone who is at $u$ at time $t_1$. The first flight available after $t_1$ therefore leaves no later than this one, so
+\[
+t_1+w_{uv}(t_1)\leq t_2+w_{uv}(t_2).
+\]
+Adding the same flying time $t_{uv}$ gives the inequality. If there is no flight after $t_2$, then $A_{uv}(t_2)=\infty$ and the inequality also holds.
 
-When we stop at a node with $dist = \infty$, no node in $S$ has a flight to the nodes left over, so they really can't be reached.
+This means that getting to an airport earlier never hurts. It is enough to keep the earliest arrival time at each airport, since taking the first available flight from an earlier arrival time reaches the next airport no later than taking a later flight. This is the property that allows Dijkstra's greedy approach to work.
 
-Running time:
+\textbf{Correctness:}
 
-Let $n = |V|$ and $m = |E|$. Building the heap takes $O(n)$. There are at most $n$ ExtractMin calls and at most $m$ calls to Update. Each Update evaluates $w_{uv}$ in $O(1)$ and does at most one DecreaseKey in $O(\log n)$. Total $O((n + m)\log n)$, the same as normal Dijkstra. The arrays $dist$, $prev$ and the heap take $O(n)$ extra space.
+Every finite value assigned to $dist[v]$ is the arrival time of a real trip, so it cannot be earlier than the true earliest arrival time. It remains to show that when an airport $u$ is added to $S$, its value $dist[u]$ is optimal.
+
+The proof is by induction on $|S|$.
+
+\textbf{Base case:} The first vertex extracted from $Q$ is JFK, with $dist[JFK]=0$. Since the trip starts at JFK at time $0$, this is the earliest possible arrival time there.
+
+\textbf{Inductive hypothesis:} Every vertex already in $S$ has its correct earliest arrival time.
+
+\textbf{Inductive step:} Let $u$ be the next vertex extracted from $Q$. Suppose there is a trip $P$ from JFK that reaches $u$ at a time $arr_P(u)<dist[u]$. Let $y$ be the first vertex on $P$ that is not in $S$, and let $x$ be the vertex immediately before it. Then $x\in S$. By the inductive hypothesis, $dist[x]$ is the earliest arrival time at $x$, so $arr_P(x)\geq dist[x]$.
+
+When $x$ was processed, the edge $(x,y)$ was updated. By the property proved above, and because the trip $P$ may take a later flight than the first available one,
+\[
+\begin{aligned}
+dist[y]
+&\leq A_{xy}(dist[x])\\
+&\leq A_{xy}(arr_P(x))\\
+&\leq arr_P(y).
+\end{aligned}
+\]
+All waiting and flying times are nonnegative, so $arr_P(y)\leq arr_P(u)$. Hence
+\[
+dist[y]\leq arr_P(y)\leq arr_P(u)<dist[u].
+\]
+But $y$ is still outside $S$ and was in $Q$, while $u$ was extracted as the vertex with minimum key. This is a contradiction. Therefore $dist[u]$ is the earliest arrival time at $u$.
+
+When the algorithm stops at a vertex with distance $\infty$, all remaining vertices are unreachable: every outgoing edge of a vertex in $S$ has already been considered, and any reachable vertex outside $S$ would have received a finite distance when the first edge of a path to it left $S$. Thus the algorithm returns the earliest arrival time for every airport.
+
+\textbf{Running time:}
+
+Let $n=|V|$ and $m=|E|$. Building the heap takes $O(n)$ time. There are at most $n$ calls to ExtractMin and at most $m$ edge updates. Each update evaluates $w_{uv}$ in $O(1)$ time and performs at most one DecreaseKey, which takes $O(\log n)$ time. Therefore, the total running time is
+\[
+O((n+m)\log n).
+\]
+The arrays $dist$, $prev$, the set $S$, and the heap use $O(n)$ extra space.
 
 \section*{Question 2}
 
-We reduce the problem to max flow and run Ford-Fulkerson. The idea is the same as bipartite matching in class: every unit of flow is one replica going from a block to a server. On top of that, we put a small node between each block and each rack so that at most one replica of a block can go into any rack.
+The problem can be reduced to max flow. Each unit of flow represents one replica going from a block to a server. A node between each block and each rack ensures that at most one replica of a block is placed in any one rack.
 
-If $r > k$ the answer is clearly no, since the $r$ replicas of a block need $r$ different racks. So from now on $r \le k \le m$.
+If $r>k$ or $r>m$, the answer is immediately NO, since a block needs $r$ replicas on distinct servers and in distinct racks. Otherwise, construct the following flow network.
 
-\textbf{(a) Inputs}
+\textbf{(a) Inputs to the two problems}
 
-Block placement: the numbers $n, m, k, r$, the rack $\rho(s_j)$ and the integer capacity $C_j$ of every server $s_j$, and the allowed set $B_i \subseteq \{s_1, \dots, s_m\}$ of every block $b_i$.
+The block-placement problem takes as input the numbers $n,m,k,r$, the rack $\rho(s_j)$ and capacity $C_j$ of every server $s_j$, and the allowed server set $B_i$ for every block $b_i$.
 
-Max flow: a flow network $G' = (V', E')$ with source $s$, sink $t$ and integer capacities $c_e$. We answer yes if the max flow in $G'$ has value $nr$.
+The max-flow problem takes a flow network $G'=(V',E')$ with source $s$, sink $t$, and an integer capacity on each edge. The reduced instance asks whether the maximum flow has value $nr$.
 
-\textbf{(b) The reduction}
+\textbf{(b) Reduction and polynomial running time}
 
-For each block $b_i$ let $R_i$ be the set of racks that have at least one server in $B_i$. $G'$ has a source $s$, a sink $t$, one node for each block $b_i$, one node for each server $s_j$, and one node $x_{i,a}$ for each block $b_i$ and each rack $a \in R_i$. The edges are:
+For each block $b_i$, let $R_i$ be the set of racks that contain at least one server in $B_i$. Create a source $s$, a sink $t$, one node for each block $b_i$, one node for each server $s_j$, and one node $x_{i,a}$ for each block $b_i$ and each rack $a\in R_i$. Add the following edges:
 \begin{itemize}
-    \item $(s, b_i)$ with capacity $r$, for every block. These are the $r$ replicas of $b_i$.
-    \item $(b_i, x_{i,a})$ with capacity $1$, for every $a \in R_i$. So at most one replica of $b_i$ goes into rack $a$.
-    \item $(x_{i,a}, s_j)$ with capacity $1$, for every $s_j \in B_i$ with $\rho(s_j) = a$. These are the servers that $b_i$ is allowed to use in rack $a$.
-    \item $(s_j, t)$ with capacity $C_j$, for every server. So $s_j$ stores at most $C_j$ blocks.
+    \item $(s,b_i)$ with capacity $r$, for every block $b_i$.
+    \item $(b_i,x_{i,a})$ with capacity $1$, for every $a\in R_i$. This allows at most one replica of $b_i$ in rack $a$.
+    \item $(x_{i,a},s_j)$ with capacity $1$, for every $s_j\in B_i$ with $\rho(s_j)=a$. These edges connect a block-rack pair only to servers that the block is allowed to use in that rack.
+    \item $(s_j,t)$ with capacity $\lfloor C_j\rfloor$, for every server $s_j$. This enforces the server's storage capacity. Since the number of stored blocks is an integer, a capacity of $C_j$ is equivalent to a capacity of $\lfloor C_j\rfloor$.
 \end{itemize}
 
-Let $q = \sum_i |R_i|$. Each $x_{i,a}$ has at least one server of $B_i$ below it, so $q \le \sum_i |B_i|$. $G'$ has $n + m + q + 2$ nodes and $n + q + \sum_i |B_i| + m = O(n + m + \sum_i |B_i|)$ edges. We can find each $R_i$ by going over $B_i$ once, so building $G'$ takes time linear in its size, which is polynomial in the input.
-
-Pseudocode:
+\begin{samepage}
+\textbf{Pseudocode:}
 \begin{verbatim}
 BlockPlacement(n, m, k, r, rho, C, B):
-    if r > k:
+    if r > k or r > m:
         return NO
-    build G' as above
-    f = FordFulkerson(G', s, t)
-    if |f| < n * r:
+    build G' as described above
+    f = EdmondsKarp(G', s, t)
+    if value(f) < n * r:
         return NO
 
     placement = empty list
@@ -123,32 +151,49 @@ BlockPlacement(n, m, k, r, rho, C, B):
             add (b_i, s_j) to placement
     return YES, placement
 \end{verbatim}
+\end{samepage}
 
-\textbf{(c) Equivalence}
-
-We show that a valid placement exists if and only if $G'$ has a flow of value $nr$. Since the edges out of $s$ have total capacity $nr$, this is the same as saying the max flow has value $nr$.
-
-($\Rightarrow$) Take a valid placement. For every replica of $b_i$ stored on server $s_j$, send one unit of flow on the path
+All capacities in the network are integers. Let
 \[
-s \to b_i \to x_{i,\rho(s_j)} \to s_j \to t.
+q=\sum_{i=1}^{n}|R_i|.
 \]
-This edge exists since $s_j \in B_i$. Each block has $r$ replicas, so $(s, b_i)$ gets exactly $r$. The $r$ replicas of $b_i$ are in different racks, so each $(b_i, x_{i,a})$ gets at most $1$, and the same goes for each $(x_{i,a}, s_j)$. Server $s_j$ stores at most $C_j$ blocks, so $(s_j, t)$ gets at most $C_j$. All capacities hold, the flow is conserved at every node since it is a sum of paths, and its value is $nr$.
+Since each rack in $R_i$ contains at least one server in $B_i$, $q\leq\sum_i|B_i|$. Therefore,
+\[
+\begin{aligned}
+|V'|&=n+m+q+2,\\
+|E'|&=n+q+\sum_i|B_i|+m.
+\end{aligned}
+\]
+The sets $R_i$ can be found by scanning the allowed-server sets $B_i$ and grouping servers by their rack, so the network can be built in time linear in its size.
 
-($\Leftarrow$) Suppose the max flow has value $nr$. All capacities are integers, so by the integrality theorem Ford-Fulkerson returns an integral flow $f$, and every edge out of $s$ is full. Let the placement be all pairs $(b_i, s_j)$ with $f(x_{i,a}, s_j) = 1$.
+\textbf{(c) Equivalence proof}
+
+A valid placement exists if and only if the constructed network has a flow of value $nr$. The total capacity of the edges leaving $s$ is exactly $nr$, so this is equivalent to the maximum flow having value $nr$.
+
+\textbf{($\Rightarrow$)} Suppose there is a valid placement. For every replica of block $b_i$ stored on server $s_j$, send one unit of flow along the path
+\[
+s\to b_i\to x_{i,\rho(s_j)}\to s_j\to t.
+\]
+The edge exists because $s_j\in B_i$. Each block has exactly $r$ replicas, so $(s,b_i)$ carries $r$ units. Since the replicas of a block are in different racks, each edge $(b_i,x_{i,a})$ carries at most one unit. Each edge $(x_{i,a},s_j)$ also carries at most one unit. Finally, server $s_j$ stores at most $C_j$ blocks, so $(s_j,t)$ carries at most $\lfloor C_j\rfloor$ units. All edge capacities are respected, and flow is conserved because it is a sum of source-to-sink paths. The resulting flow has value $nr$.
+
+\textbf{($\Leftarrow$)} Suppose the maximum flow has value $nr$. Since all capacities are integers, the integrality theorem guarantees an integral maximum flow. The edges leaving $s$ have total capacity $nr$, so every edge $(s,b_i)$ is saturated and each block receives exactly $r$ units of flow.
+
+Construct the placement by including $(b_i,s_j)$ whenever the edge $(x_{i,a},s_j)$ has flow $1$. This placement is valid:
 \begin{itemize}
-    \item $b_i$ gets $r$ units from $s$ and by conservation sends them all down to its $x_{i,a}$ nodes, and then to servers. So $b_i$ gets exactly $r$ servers.
-    \item Every server reached from $x_{i,a}$ is in $B_i$, since those are the only edges out of $x_{i,a}$.
-    \item $(b_i, x_{i,a})$ has capacity $1$, so $b_i$ has at most one replica in rack $a$. Every server is in only one rack, so this also means the $r$ servers of $b_i$ are all different.
-    \item The flow into $s_j$ goes out on $(s_j, t)$, which has capacity $C_j$, so $s_j$ gets at most $C_j$ blocks.
+    \item By flow conservation, each block sends its $r$ units to its block-rack nodes and then to servers. Thus each block is placed on exactly $r$ servers.
+    \item Every server connected to $x_{i,a}$ belongs to $B_i$, so every placement uses an allowed server.
+    \item The edge $(b_i,x_{i,a})$ has capacity $1$, so at most one replica of block $b_i$ is placed in rack $a$. Since every server belongs to exactly one rack, the replicas of a block are on distinct servers as well as distinct racks.
+    \item The edge $(s_j,t)$ has capacity $\lfloor C_j\rfloor$, so server $s_j$ stores at most $C_j$ blocks.
 \end{itemize}
-So this is a valid placement, and it is exactly the one the pseudocode returns.
 
-Running time:
+Therefore, the flow gives a valid placement, and the algorithm returns YES with that placement.
 
-Building $G'$ and reading off the placement are both linear in the size of $G'$. Every Ford-Fulkerson iteration adds at least $1$ to the flow and the flow can't go over $nr$, so there are at most $nr$ iterations. Each one finds a path with BFS and updates it in $O(|E'|)$ (every node of $G'$ is on some edge, so $|V'| = O(|E'|)$). The total is
+\textbf{Running time:}
+
+Building the network and reading off the placement take $O(|V'|+|E'|)$ time. Every augmenting-path iteration of Ford-Fulkerson sends at least one unit of flow, since all residual capacities remain integers. The flow value is at most $nr$, so there are at most $nr$ augmentations. Using BFS to find augmenting paths takes $O(|V'|+|E'|)$ time per iteration. For this network, $|V'|=O(|E'|)$, so this gives a running time of $O(nr|E'|)$. The BFS version is the Edmonds-Karp algorithm, which also gives the general bound $O(|V'||E'|^2)$. Therefore, a combined upper bound is
 \[
-O\Big(nr \cdot \big(n + m + \textstyle\sum_i |B_i|\big)\Big).
+O\left(\min\left\{nr|E'|,\ |V'||E'|^2\right\}\right).
 \]
-Since $r \le m$, this is polynomial in the input size even though $r$ is a number. (Using BFS for the paths also gives the Edmonds-Karp bound $O(|V'||E'|^2)$, and the algorithm takes whichever is smaller.) Space is $O(|V'| + |E'|)$ for $G'$, the flow and the residual graph.
+The preliminary check ensures $r\leq m$, so this running time is polynomial in the input size. The network, flow, and residual graph use $O(|V'|+|E'|)$ space.
 
 \end{document}
